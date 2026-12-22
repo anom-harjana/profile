@@ -6,7 +6,7 @@ let L=['en','id'].includes(q)?q:store.get('lang')||((navigator.language||'').toL
 // A view of the site for women's health and data clients: add ?focus=women to the address.
 const FW=new URLSearchParams(location.search).get('focus')==='women';
 const own=(S,k)=>FW&&pick(S,k+'_women',L)||pick(S,k,L);
-const st={topic:FW?'women':'',ps:'',plink:false,pall:false,yr:'',kind:'',us:'',uall:false,dot:''};let D;
+const st={topic:FW?'women':'',ps:'',plink:false,pall:false,yr:'',kind:'',us:'',uall:false,dot:''};let D,live=Promise.resolve(null);
 // Everything is written as text nodes, so CV content can never run as code.
 function h(tag,a,...kids){const e=document.createElement(tag);for(const k in a||{}){const v=a[k];if(v==null||v===false)continue;if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='class')e.className=v;else e.setAttribute(k,v===true?'':v)}for(const c of kids.flat(9))if(c!=null&&c!==false&&c!=='')e.append(c);return e}
 const ext=(l,name)=>h('a',{href:l[1],target:'_blank',rel:'noopener','aria-label':name?`${lab(l[0],L)}: ${name}`:null},lab(l[0],L));
@@ -67,14 +67,23 @@ function draw(){
  ];
  $('#main').replaceChildren(...nodes.filter(Boolean));
  $('#foot').replaceChildren(h('div',{class:'wrap'},h('div',{class:'two'},h('div',{},h('h2',{},t.contact),h('p',{},pick(S,'availability',L)),h('p',{},h('a',{href:'mailto:'+S.email},S.email)),h('p',{},S.location)),h('div',{},h('h2',{},t.profiles),h('ul',{class:'plain prof'},parseLinks(S.profiles).map(l=>h('li',{},h('a',{href:l[1],target:'_blank',rel:'me noopener'},l[0])))))),
-  h('div',{class:'fine'},h('span',{},`© ${new Date().getFullYear()} ${S.name}`),h('span',{},`${t.updated} ${S.updated||''}`),h('a',{href:'login.html',rel:'nofollow'},t.owner))));
+  h('div',{class:'fine'},h('span',{},`© ${new Date().getFullYear()} ${S.name}`),h('span',{},`${t.updated} ${String(S.updated||'').slice(0,10)}`),h('a',{href:'login.html',rel:'nofollow'},t.owner))));
 }
 let tm;const toast=(m,s)=>{clearTimeout(tm);$('#toast').textContent=m;if(s)tm=setTimeout(()=>$('#toast').textContent='',s)};
 document.addEventListener('click',async e=>{
- const c=e.target.closest('[data-cv]');if(c&&D){if(c.getAttribute('aria-busy')==='true')return;c.setAttribute('aria-busy','true');toast(T[L].making);try{await downloadCV(D,c.dataset.cvlang||L,c.dataset.cv);toast(T[L].done,3500)}catch(x){console.error(x);toast(T[L].fail,7000)}c.removeAttribute('aria-busy');return}
+ const c=e.target.closest('[data-cv]');if(c&&D){if(c.getAttribute('aria-busy')==='true')return;c.setAttribute('aria-busy','true');toast(T[L].making);try{await Promise.race([live,new Promise(r=>setTimeout(r,6000))]);await downloadCV(D,c.dataset.cvlang||L,c.dataset.cv);toast(T[L].done,3500)}catch(x){console.error(x);toast(T[L].fail,7000)}c.removeAttribute('aria-busy');return}
  const l=e.target.closest('.lang [data-lang]');if(l&&D){L=l.dataset.lang;store.set('lang',L);const u=new URL(location.href);u.searchParams.set('lang',L);try{history.replaceState(null,'',u)}catch(x){}keep(draw)}
  if(e.target.closest('#menu')){const o=$('#nav').classList.toggle('open');$('#menu').setAttribute('aria-expanded',o)}else if(e.target.closest('#nav a')){$('#nav').classList.remove('open');$('#menu').setAttribute('aria-expanded','false')}
 });
-try{D=window.CV_DATA||await fetch('data.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.json()})}catch(e){$('#main').replaceChildren(h('p',{class:'wrap loading'},T[L].offline));return}
-draw();if(location.hash){const x=document.getElementById(location.hash.slice(1));if(x)x.scrollIntoView()}
+// The page opens at once with the newest stored copy, then swaps in the live content from the Sheet.
+const good=d=>d&&d.settings&&Array.isArray(d.projects)?d:null,when=d=>d?String(d.settings.updated||''):'';
+const url=String(window.CV_BACKEND||'').trim(),on=!window.CV_DATA&&/^https:\/\/script\.google\.com\/[\w\/.\-]+\/exec$/.test(url);
+if(on)live=fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>r.json()).then(good).catch(()=>null);
+let old=null;if(on)try{old=good(JSON.parse(store.get('cv_live')))}catch(e){}
+D=window.CV_DATA||await fetch('data.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw r.status;return r.json()}).catch(()=>null);
+if(old&&when(old)>=when(D))D=old;
+if(!D)D=await live;
+if(!D){$('#main').replaceChildren(h('p',{class:'wrap loading'},T[L].offline));return}
+draw();live.then(d=>{if(!d)return;store.set('cv_live',JSON.stringify(d));if(JSON.stringify(d)!==JSON.stringify(D)){D=d;keep(draw)}});
+if(location.hash){const x=document.getElementById(location.hash.slice(1));if(x)x.scrollIntoView()}
 })();
