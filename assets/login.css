@@ -18,3 +18,4 @@ h1,h2{font-family:Schib,"Segoe UI",sans-serif;line-height:1.15}[hidden]{display:
 #gate .err{color:var(--bad);background:#fbe9e8;padding:10px 14px;border-radius:6px;margin-top:16px}#gate .err:empty{display:none}
 .lnk{border:0;background:none;color:#0f6a86;text-decoration:underline;text-underline-offset:3px;padding:6px 0}#gate .more{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:22px}
 .pw{display:grid;grid-template-columns:1fr auto;gap:8px}@media(max-width:900px){header .b{padding:8px 11px}header h1{flex-basis:100%}}
+#gate ol{padding-left:22px}#gate li{margin:6px 0}

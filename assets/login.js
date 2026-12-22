@@ -34,9 +34,7 @@ function gate(mode,note){
   const f=G.querySelector('input');const empty=[...G.querySelectorAll('input')].find(i=>!i.value);(empty||f).focus()};
  const V=id=>$('#'+id).value,enter=async t=>{setToken(t.token);G.replaceChildren();G.hidden=true;$('#app').hidden=false;if(D){$('main').hidden=false;say('You are signed in again. Save your changes now.')}else await load()};
  const email=()=>fld('g_mail','Email',{type:'email',autocomplete:'username',value:mail});
- if(mode==='set')return form('Set your password','In Apps Script, run showLoginCode. Its log shows your login email and a code that works for 15 minutes.',[email(),fld('g_code','Code from Apps Script',{inputmode:'numeric',autocomplete:'one-time-code',maxlength:12}),pwd('g_new','New password','new-password','at least 12 characters'),pwd('g_new2','Repeat the new password','new-password')],'Save password','Saving…',async()=>{
-   mail=V('g_mail').trim();const p=V('g_new');if(p.length<12)throw new Error('Use at least 12 characters. Three or four unrelated words work well.');if(p!==V('g_new2'))throw new Error('The two passwords are different.');if(mail&&p.toLowerCase()===mail.toLowerCase())throw new Error('Do not use your email as the password.');
-   const salt=hex(crypto.getRandomValues(new Uint8Array(16)));await enter(await call('setPassword',[{email:mail,code:V('g_code'),salt,key:await derive(p,salt)}]))},[link('I have a password',()=>gate('login'))]);
+ if(mode==='set'){G.replaceChildren(h('h1',{},'Set your password'),h('p',{},'You do this in your Google Sheet, not here.'),h('ol',{},['Open your CV database Sheet and reload it.','In the menu bar, choose CV website, then Set login email and password.','Follow the two steps, then come back here to sign in.'].map(x=>h('li',{},x))),h('div',{class:'more'},link('Go to sign in',()=>gate('login')),h('a',{class:'lnk',href:'./'},'Back to website')));return}
  return form('Sign in','Update your CV, projects and publications.',[email(),pwd('g_pw','Password','current-password')],'Sign in','Signing in…',async()=>{
    mail=V('g_mail').trim();const p=V('g_pw'),s=await call('start',[]);if(!s.ready)throw new Error('The backend is not set up yet. Run setup once in the Apps Script editor.');if(!s.hasPassword)return gate('set');
    await enter(await call('login',[{email:mail,key:await derive(p,s.salt)}]))},[link('Forgot your password?',()=>gate('set'))]);
@@ -90,7 +88,6 @@ function editor(){
 function all(){tabs();list();editor()}
 async function load(){say('Loading your CV…');D=await run('getAll');$('#site').href=D.site;$('main').hidden=false;all();say('')}
 $('#out').addEventListener('click',e=>{if(!leave())return;busy(e.target,'Signing out…',async()=>{const t=TOKEN;setToken('');await call('logout',[],t).catch(()=>{});location.reload()})});
-$('#pwch').addEventListener('click',()=>{if(!leave())return;mail=D.email;D=null;cur=null;gate('set')});
 /* Never run inside another page's frame. */
 if(window.top!==window.self)document.body.replaceChildren();else(async()=>{
  API=String(window.CV_BACKEND||'').trim();
