@@ -34,13 +34,12 @@ function gate(mode,note){
   const f=G.querySelector('input');const empty=[...G.querySelectorAll('input')].find(i=>!i.value);(empty||f).focus()};
  const V=id=>$('#'+id).value,enter=async t=>{setToken(t.token);G.replaceChildren();G.hidden=true;$('#app').hidden=false;if(D){$('main').hidden=false;say('You are signed in again. Save your changes now.')}else await load()};
  const email=()=>fld('g_mail','Email',{type:'email',autocomplete:'username',value:mail});
- if(mode==='code')return form('Set your password','We’ll email you a one-time code. Use the email of the Google account that owns your CV Sheet.',[email()],'Email me a code','Sending…',async()=>{mail=V('g_mail').trim();await call('requestCode',[{email:mail}]);gate('set')},[link('I have a password',()=>gate('login')),link('I already have a code',()=>{mail=V('g_mail').trim();gate('set')})]);
- if(mode==='set')return form('Choose a password','If the email is correct, a code arrives within a minute or two. Check spam too. It works for 15 minutes.',[email(),fld('g_code','Code from the email',{inputmode:'numeric',autocomplete:'one-time-code',maxlength:12}),pwd('g_new','New password','new-password','at least 12 characters'),pwd('g_new2','Repeat the new password','new-password')],'Save password','Saving…',async()=>{
+ if(mode==='set')return form('Set your password','In Apps Script, run showLoginCode. Its log shows your login email and a code that works for 15 minutes.',[email(),fld('g_code','Code from Apps Script',{inputmode:'numeric',autocomplete:'one-time-code',maxlength:12}),pwd('g_new','New password','new-password','at least 12 characters'),pwd('g_new2','Repeat the new password','new-password')],'Save password','Saving…',async()=>{
    mail=V('g_mail').trim();const p=V('g_new');if(p.length<12)throw new Error('Use at least 12 characters. Three or four unrelated words work well.');if(p!==V('g_new2'))throw new Error('The two passwords are different.');if(mail&&p.toLowerCase()===mail.toLowerCase())throw new Error('Do not use your email as the password.');
-   const salt=hex(crypto.getRandomValues(new Uint8Array(16)));await enter(await call('setPassword',[{email:mail,code:V('g_code'),salt,key:await derive(p,salt)}]))},[link('Send a new code',()=>gate('code'))]);
+   const salt=hex(crypto.getRandomValues(new Uint8Array(16)));await enter(await call('setPassword',[{email:mail,code:V('g_code'),salt,key:await derive(p,salt)}]))},[link('I have a password',()=>gate('login'))]);
  return form('Sign in','Update your CV, projects and publications.',[email(),pwd('g_pw','Password','current-password')],'Sign in','Signing in…',async()=>{
-   mail=V('g_mail').trim();const p=V('g_pw'),s=await call('start',[]);if(!s.ready)throw new Error('The backend is not set up yet. Run setup once in the Apps Script editor.');if(!s.hasPassword)return gate('code');
-   await enter(await call('login',[{email:mail,key:await derive(p,s.salt)}]))},[link('Forgot your password?',()=>gate('code'))]);
+   mail=V('g_mail').trim();const p=V('g_pw'),s=await call('start',[]);if(!s.ready)throw new Error('The backend is not set up yet. Run setup once in the Apps Script editor.');if(!s.hasPassword)return gate('set');
+   await enter(await call('login',[{email:mail,key:await derive(p,s.salt)}]))},[link('Forgot your password?',()=>gate('set'))]);
 }
 const say=(m,bad)=>{$('#msg').textContent=m;$('#msg').className=bad?'bad':'';if(bad)$('#msg').scrollIntoView({block:'nearest'})};
 async function busy(b,label,f){const o=b.textContent;b.disabled=true;b.textContent=label;try{return await f()}catch(e){say(String(e.message||e).replace(/^(Exception|Error): /,''),true)}finally{b.disabled=false;b.textContent=o}}
@@ -91,10 +90,10 @@ function editor(){
 function all(){tabs();list();editor()}
 async function load(){say('Loading your CV…');D=await run('getAll');$('#site').href=D.site;$('main').hidden=false;all();say('')}
 $('#out').addEventListener('click',e=>{if(!leave())return;busy(e.target,'Signing out…',async()=>{const t=TOKEN;setToken('');await call('logout',[],t).catch(()=>{});location.reload()})});
-$('#pwch').addEventListener('click',()=>{if(!leave())return;mail=D.email;D=null;cur=null;gate('code')});
+$('#pwch').addEventListener('click',()=>{if(!leave())return;mail=D.email;D=null;cur=null;gate('set')});
 /* Never run inside another page's frame. */
 if(window.top!==window.self)document.body.replaceChildren();else(async()=>{
  API=String(window.CV_BACKEND||'').trim();
  if(!okUrl(API)){$('#gate').hidden=false;$('#gate').replaceChildren(h('h1',{},'Not connected yet'),h('p',{},API?'The address in config.js is not a web app address. It starts with https://script.google.com/ and ends in /exec.':'Paste your Apps Script web app address into config.js on GitHub, then reload this page.'),h('a',{class:'lnk',href:'./'},'Back to website'));return}
- if(!TOKEN){const s=await call('start',[]).catch(()=>null);return gate(s&&!s.hasPassword?'code':'login')}
+ if(!TOKEN){const s=await call('start',[]).catch(()=>null);return gate(s&&!s.hasPassword?'set':'login')}
  $('#app').hidden=false;load().catch(e=>{if(!e.auth)say(String(e.message||e),true)})})();
